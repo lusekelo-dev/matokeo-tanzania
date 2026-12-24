@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- School statistics (division counts, GPA) are computed only by `src/lib/gpa.ts` at import time and stored on `schools`; reads never recompute them. Why: one tested engine, fast rankings at national scale.
+- Ranking order, filtering, search and paging run in the database (`ranked_schools`), not in the browser. Why: the full results set is far larger than one response.
+- Writes to results go through the `import_schools` database function from an admin-gated server function; tables are read-only to the public key. Why: the admin gate is a server session, which database policies cannot see.
