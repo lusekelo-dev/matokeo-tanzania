@@ -15,6 +15,13 @@
       "when": 1798126673021,
       "tag": "0001_ranked_schools_empty_filters",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798127215956,
+      "tag": "0002_ranked_students",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { parseResultsFile, parseSubjects } from "@/lib/results-import";
@@ -52,5 +53,17 @@ describe("results upload parsing", () => {
     expect(schools).toHaveLength(1);
     expect(schools[0]?.centre_number).toBe("S5555");
     expect(errors).toHaveLength(1);
+  });
+
+  it("accepts the downloadable sample CSV template as it is", () => {
+    const csv = readFileSync("public/downloads/results-template.csv", "utf8");
+    const { schools, errors } = parseResultsFile(csv, "results-template.csv");
+    expect(errors).toEqual([]);
+    expect(schools.map((s) => [s.centre_number, s.students.length])).toEqual([
+      ["S0239", 2],
+      ["S0140", 2],
+    ]);
+    expect(schools[0]?.students[0]?.points).toBe(7);
+    expect(Object.keys(schools[0]?.students[0]?.subjects ?? {})).toHaveLength(7);
   });
 });

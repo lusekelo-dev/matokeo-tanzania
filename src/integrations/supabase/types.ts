@@ -144,6 +144,27 @@ export type Database = {
           total_count: number
         }[]
       }
+      ranked_students: {
+        Args: {
+          _centre: string
+          _gender: string
+          _limit: number
+          _offset: number
+          _region: string
+        }
+        Returns: {
+          centre_number: string
+          division: string
+          gender: string
+          index_number: string
+          points: number
+          pos: number
+          region: string
+          school_name: string
+          subjects: Json
+          total_count: number
+        }[]
+      }
       return_sign_in_attempt: { Args: { _key: string }; Returns: undefined }
       take_sign_in_attempt: {
         Args: { _key: string; _limit: number; _window: string }

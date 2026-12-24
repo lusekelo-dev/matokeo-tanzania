@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { FileUp, Lock } from "lucide-react";
+import { Download, FileUp, Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -136,6 +136,7 @@ function UploadPanel() {
       setProgress(null);
       await queryClient.invalidateQueries({ queryKey: ["rankings"] });
       await queryClient.invalidateQueries({ queryKey: ["school"] });
+      await queryClient.invalidateQueries({ queryKey: ["students"] });
     }
   }
 
@@ -212,7 +213,15 @@ function UploadPanel() {
       </section>
 
       <section className="rounded-lg border border-border bg-card p-4 text-sm">
-        <h2 className="font-semibold">File format</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">File format</h2>
+          <Button asChild variant="outline" size="sm">
+            <a href="/downloads/results-template.csv" download="results-template.csv">
+              <Download aria-hidden />
+              Download Sample CSV Template
+            </a>
+          </Button>
+        </div>
         <p className="mt-2 text-muted-foreground">
           <strong className="text-foreground">CSV</strong> — one row per student, with this header
           row:

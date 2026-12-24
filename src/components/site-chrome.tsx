@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 const navLink =
-  "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
+  "shrink-0 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
 const navActive = { className: "bg-secondary text-secondary-foreground" };
 
 export function SiteHeader() {
@@ -14,9 +14,12 @@ export function SiteHeader() {
           </Link>
         </div>
       </div>
-      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-1 px-2 py-1.5">
+      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-0.5 overflow-x-auto px-2 py-1.5 sm:gap-1">
         <Link to="/" activeOptions={{ exact: true }} activeProps={navActive} className={navLink}>
           Rankings
+        </Link>
+        <Link to="/students" activeProps={navActive} className={navLink}>
+          Top Students
         </Link>
         <Link to="/admin" activeProps={navActive} className={navLink}>
           Admin
@@ -27,7 +30,7 @@ export function SiteHeader() {
           rel="noreferrer"
           className={`${navLink} ml-auto`}
         >
-          NECTA official site
+          NECTA<span className="hidden sm:inline"> official site</span>
         </a>
       </nav>
     </header>

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as StudentsRouteImport } from './routes/students'
 import { Route as SchoolsCentreRouteImport } from './routes/schools.$centre'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudentsRoute = StudentsRouteImport.update({
+  id: '/students',
+  path: '/students',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SchoolsCentreRoute = SchoolsCentreRouteImport.update({
   id: '/schools/$centre',
   path: '/schools/$centre',
@@ -32,30 +38,34 @@ const SchoolsCentreRoute = SchoolsCentreRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/schools/$centre'
+  fullPaths: '/' | '/admin' | '/students' | '/schools/$centre'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/schools/$centre'
-  id: '__root__' | '/' | '/admin' | '/schools/$centre'
+  to: '/' | '/admin' | '/students' | '/schools/$centre'
+  id: '__root__' | '/' | '/admin' | '/students' | '/schools/$centre'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  StudentsRoute: typeof StudentsRoute
   SchoolsCentreRoute: typeof SchoolsCentreRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/students': {
+      id: '/students'
+      path: '/students'
+      fullPath: '/students'
+      preLoaderRoute: typeof StudentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/schools/$centre': {
       id: '/schools/$centre'
       path: '/schools/$centre'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  StudentsRoute: StudentsRoute,
   SchoolsCentreRoute: SchoolsCentreRoute,
 }
 export const routeTree = rootRouteImport

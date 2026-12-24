@@ -1,0 +1,5 @@
+centre_number,school_name,region,index_number,gender,division,points,subjects
+S0239,St. Francis Girls,Mbeya,S0239/0001,F,I,7,"CIV - 'A' HIST - 'A' GEO - 'A' KISW - 'A' ENGL - 'A' BIO - 'A' B/MATH - 'A'"
+S0239,St. Francis Girls,Mbeya,S0239/0002,F,II,18,"CIV - 'B' HIST - 'C' GEO - 'B' KISW - 'B' ENGL - 'C' BIO - 'C' B/MATH - 'D'"
+S0140,Mzumbe,Morogoro,S0140/0001,M,III,23,"CIV - 'C' HIST - 'C' GEO - 'D' KISW - 'B' ENGL - 'C' BIO - 'D' B/MATH - 'F'"
+S0140,Mzumbe,Morogoro,S0140/0002,M,ABS,,"CIV - 'ABS' HIST - 'ABS' GEO - 'ABS' KISW - 'ABS' ENGL - 'ABS' BIO - 'ABS' B/MATH - 'ABS'"
