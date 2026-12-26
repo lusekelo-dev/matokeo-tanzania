@@ -14,6 +14,71 @@ export type Database = {
   }
   public: {
     Tables: {
+      feedback: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          name: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          name?: string
+          phone?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          name?: string
+          phone?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          expires_at: string | null
+          id: string
+          network: string
+          phone: string
+          plan: string
+          reference: string
+          reviewed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          network: string
+          phone: string
+          plan: string
+          reference: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          network?: string
+          phone?: string
+          plan?: string
+          reference?: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       schools: {
         Row: {
           centre_number: string
@@ -76,6 +141,48 @@ export type Database = {
         }
         Relationships: []
       }
+      student_ranks: {
+        Row: {
+          a_count: number
+          centre_number: string
+          gender: string
+          index_number: string
+          points: number
+          rank_key: number
+          region: string
+          subject_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          a_count: number
+          centre_number: string
+          gender?: string
+          index_number: string
+          points: number
+          rank_key: number
+          region?: string
+          subject_count: number
+        }
+        Update: {
+          a_count?: number
+          centre_number?: string
+          gender?: string
+          index_number?: string
+          points?: number
+          rank_key?: number
+          region?: string
+          subject_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_ranks_centre_number_index_number_fkey"
+            columns: ["centre_number", "index_number"]
+            isOneToOne: true
+            referencedRelation: "students"
+            referencedColumns: ["centre_number", "index_number"]
+          },
+        ]
+      }
       students: {
         Row: {
           centre_number: string
@@ -123,6 +230,7 @@ export type Database = {
       import_schools: { Args: { _schools: Json }; Returns: number }
       ranked_schools: {
         Args: {
+          _letter?: string
           _limit: number
           _offset: number
           _region: string
@@ -166,9 +274,36 @@ export type Database = {
         }[]
       }
       return_sign_in_attempt: { Args: { _key: string }; Returns: undefined }
+      student_rank_key: {
+        Args: { _a: number; _points: number; _subjects: number }
+        Returns: number
+      }
       take_sign_in_attempt: {
         Args: { _key: string; _limit: number; _window: string }
         Returns: boolean
+      }
+      top_students: {
+        Args: {
+          _centre: string
+          _gender: string
+          _limit: number
+          _offset: number
+          _region: string
+        }
+        Returns: {
+          a_count: number
+          centre_number: string
+          division: string
+          gender: string
+          index_number: string
+          points: number
+          pos: number
+          region: string
+          school_name: string
+          subject_count: number
+          subjects: Json
+          total_count: number
+        }[]
       }
     }
     Enums: {
