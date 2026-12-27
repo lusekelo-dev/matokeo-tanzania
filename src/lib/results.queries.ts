@@ -1,9 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 import { notFound } from "@tanstack/react-router";
 
-import { getRankings, getSchool, getTopStudents } from "./results.functions";
+import { getRankings, getSchool } from "./results.functions";
 
-export type RankingSearch = { region: string; size: string; q: string; page: number };
+export type RankingSearch = {
+  region: string;
+  size: string;
+  q: string;
+  letter: string;
+  page: number;
+};
 
 export const rankingsQuery = (search: RankingSearch) =>
   queryOptions({
@@ -20,14 +26,5 @@ export const schoolQuery = (centre: string) =>
       if (!result) throw notFound();
       return result;
     },
-    staleTime: 60_000,
-  });
-
-export type StudentSearch = { gender: string; region: string; school: string; page: number };
-
-export const topStudentsQuery = (search: StudentSearch) =>
-  queryOptions({
-    queryKey: ["students", search],
-    queryFn: () => getTopStudents({ data: search }),
     staleTime: 60_000,
   });

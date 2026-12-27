@@ -106,3 +106,70 @@ export function rankSchools<T extends { gpa: number | null; centreNumber: string
     })
     .map((school, i) => ({ ...school, pos: i + 1 }));
 }
+
+export type SubjectStat = {
+  pos: number;
+  code: string;
+  sat: number;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  f: number;
+  /** Average grade points of those who sat: 1.0000 (best) to 5.0000. */
+  gpa: number;
+  grade: string;
+};
+
+/** The grade a subject GPA rounds to: under 1.5 is A, under 2.5 B, under 3.5 C, under 4.5 D, else F. */
+export function gradeForGpa(gpa: number): string {
+  if (gpa < 1.5) return "A";
+  if (gpa < 2.5) return "B";
+  if (gpa < 3.5) return "C";
+  if (gpa < 4.5) return "D";
+  return "F";
+}
+
+/** One row per subject, best subject GPA first (position 1); ties keep subject-code order. */
+export function computeSubjectStats(
+  students: readonly { subjects: Record<string, string> }[],
+): SubjectStat[] {
+  const tally = new Map<string, { a: number; b: number; c: number; d: number; f: number }>();
+  for (const student of students) {
+    for (const [code, raw] of Object.entries(student.subjects)) {
+      const grade = normalizeGrade(raw);
+      if (GRADE_POINTS[grade] === undefined) continue;
+      const row = tally.get(code) ?? { a: 0, b: 0, c: 0, d: 0, f: 0 };
+      row[grade.toLowerCase() as "a" | "b" | "c" | "d" | "f"] += 1;
+      tally.set(code, row);
+    }
+  }
+  return [...tally.entries()]
+    .map(([code, n]) => {
+      const sat = n.a + n.b + n.c + n.d + n.f;
+      const gpa = Math.round(((n.a + 2 * n.b + 3 * n.c + 4 * n.d + 5 * n.f) / sat) * 10000) / 10000;
+      return { code, sat, ...n, gpa, grade: gradeForGpa(gpa) };
+    })
+    .sort((x, y) => x.gpa - y.gpa || x.code.localeCompare(y.code))
+    .map((row, i) => ({ pos: i + 1, ...row }));
+}
+
+export type DivisionCounts = { I: number; II: number; III: number; IV: number; "0": number };
+export type DivisionSummary = { F: DivisionCounts; M: DivisionCounts; T: DivisionCounts };
+
+/** Division counts for girls (F), boys (M) and everyone (T), as NECTA's summary box shows them. */
+export function computeDivisionSummary(
+  students: readonly { gender: string; division: string }[],
+): DivisionSummary {
+  const empty = (): DivisionCounts => ({ I: 0, II: 0, III: 0, IV: 0, "0": 0 });
+  const summary: DivisionSummary = { F: empty(), M: empty(), T: empty() };
+  for (const student of students) {
+    const division = normalizeDivision(student.division);
+    if (DIVISION_POINTS[division] === undefined) continue;
+    const key = division as keyof DivisionCounts;
+    summary.T[key] += 1;
+    const sex = student.gender.trim().toUpperCase();
+    if (sex === "F" || sex === "M") summary[sex][key] += 1;
+  }
+  return summary;
+}

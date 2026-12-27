@@ -40,7 +40,7 @@ export function canonicalRegion(raw: string): string {
 }
 
 export const SIZE_OPTIONS = [
-  { value: "all", label: "All Schools" },
-  { value: "40plus", label: "40+ Candidates" },
-  { value: "under40", label: "Under 40 Candidates" },
+  { value: "all", label: "Shule Zote" },
+  { value: "40plus", label: "Watahiniwa 40+" },
+  { value: "under40", label: "Chini ya watahiniwa 40" },
 ] as const;

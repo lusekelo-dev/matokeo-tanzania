@@ -6,10 +6,11 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 
+import { Pager } from "@/components/pager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,46 +24,52 @@ import { formatGpa } from "@/lib/gpa";
 import { REGIONS, SIZE_OPTIONS } from "@/lib/regions";
 import { rankingsQuery } from "@/lib/results.queries";
 
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
 const searchSchema = z.object({
   region: z.string().default("").catch(""),
   size: z.string().default("").catch(""),
   q: z.string().default("").catch(""),
+  letter: z.string().default("").catch(""),
   page: z.number().int().default(1).catch(1),
 });
 
 function clean(search: z.infer<typeof searchSchema>) {
+  const letter = search.letter.toUpperCase();
   return {
     region: (REGIONS as readonly string[]).includes(search.region) ? search.region : "",
     size: search.size === "40plus" || search.size === "under40" ? search.size : "",
     q: search.q.slice(0, 100),
+    letter: /^[A-Z]$/.test(letter) ? letter : "",
     page: Math.max(1, Math.min(100000, search.page)),
   };
 }
 
+const TITLE = "Shule Bora — Matokeo ya FTNA 2026 | Matokeo Tanzania";
+const DESCRIPTION =
+  "Orodha isiyo rasmi ya shule bora Tanzania kwa matokeo ya FTNA 2026. Chuja kwa mkoa, idadi ya watahiniwa au herufi, tafuta kwa jina la shule au namba ya kituo.";
+
 export const Route = createFileRoute("/")({
   validateSearch: searchSchema,
-  search: { middlewares: [stripSearchParams({ region: "", size: "", q: "", page: 1 })] },
+  search: {
+    middlewares: [stripSearchParams({ region: "", size: "", q: "", letter: "", page: 1 })],
+  },
   loaderDeps: ({ search }) => clean(search),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(rankingsQuery(deps)),
   head: () => ({
     meta: [
-      { title: "CSEE Evaluation Results — Tanzania School Rankings" },
-      {
-        name: "description",
-        content:
-          "Unofficial CSEE school rankings for Tanzania. Filter by region and candidate count, search by school name or NECTA centre number, and open any school's results.",
-      },
-      { property: "og:title", content: "CSEE Evaluation Results — Tanzania School Rankings" },
-      {
-        property: "og:description",
-        content: "Unofficial CSEE school rankings for Tanzania, ranked by GPA.",
-      },
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   errorComponent: RankingsError,
-  notFoundComponent: () => <p className="p-8 text-center text-muted-foreground">Page not found.</p>,
+  notFoundComponent: () => (
+    <p className="p-8 text-center text-muted-foreground">Ukurasa haujapatikana.</p>
+  ),
   component: RankingsPage,
 });
 
@@ -70,7 +77,7 @@ function RankingsError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <p className="font-semibold">The rankings didn't load.</p>
+      <p className="font-semibold">Orodha ya shule haikufunguka.</p>
       <Button
         className="mt-4"
         onClick={() => {
@@ -78,7 +85,7 @@ function RankingsError({ reset }: ErrorComponentProps) {
           reset();
         }}
       >
-        Try again
+        Jaribu tena
       </Button>
     </div>
   );
@@ -92,8 +99,7 @@ const DIVISIONS = [
   ["0", "div0"],
 ] as const;
 
-const GRID =
-  "md:grid-cols-[3.25rem_5rem_minmax(0,1fr)_8.5rem_5.5rem_repeat(5,2.75rem)_5.5rem]";
+const GRID = "md:grid-cols-[3.25rem_5rem_minmax(0,1fr)_8.5rem_5.5rem_repeat(5,2.75rem)_5.5rem]";
 
 function RankingsPage() {
   const search = clean(Route.useSearch());
@@ -117,20 +123,19 @@ function RankingsPage() {
   }, [text, search.q, navigate]);
 
   const pageCount = Math.max(1, Math.ceil(data.total / data.pageSize));
-  const filtered = search.region !== "" || search.size !== "" || search.q !== "";
+  const filtered =
+    search.region !== "" || search.size !== "" || search.q !== "" || search.letter !== "";
 
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-8">
-      <h1 className="text-2xl font-bold tracking-tight text-primary-deep sm:text-3xl">
-        CSEE Evaluation Results
-      </h1>
+      <h1 className="text-2xl font-bold tracking-tight text-primary-deep sm:text-3xl">Shule Bora</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Schools ranked by GPA, from 1.0000 (best) to 5.0000. Lower is better.
+        Matokeo ya FTNA 2026. Shule zimepangwa kwa GPA, kuanzia 1.0000 (bora zaidi) hadi 5.0000.
       </p>
 
       <section
-        aria-label="Filters"
-        className="mt-4 grid gap-2 rounded-lg border border-border bg-card p-3 sm:grid-cols-2 lg:grid-cols-[12rem_13rem_minmax(0,1fr)_auto]"
+        aria-label="Vichujio"
+        className="mt-4 grid gap-2 rounded-lg border border-border bg-card p-3 sm:grid-cols-2 lg:grid-cols-[12rem_14rem_minmax(0,1fr)_auto]"
       >
         <Select
           value={search.region || "all"}
@@ -142,11 +147,11 @@ function RankingsPage() {
             })
           }
         >
-          <SelectTrigger aria-label="Region">
-            <SelectValue>{search.region || "All Regions"}</SelectValue>
+          <SelectTrigger aria-label="Mkoa">
+            <SelectValue>{search.region || "Mikoa Yote"}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Regions</SelectItem>
+            <SelectItem value="all">Mikoa Yote</SelectItem>
             {REGIONS.map((r) => (
               <SelectItem key={r} value={r}>
                 {r}
@@ -165,7 +170,7 @@ function RankingsPage() {
             })
           }
         >
-          <SelectTrigger aria-label="Candidate count">
+          <SelectTrigger aria-label="Idadi ya watahiniwa">
             <SelectValue>
               {SIZE_OPTIONS.find((o) => o.value === (search.size || "all"))?.label}
             </SelectValue>
@@ -186,8 +191,8 @@ function RankingsPage() {
           />
           <Input
             type="search"
-            aria-label="Search by school name or centre number"
-            placeholder="School name or centre no. (S0239)"
+            aria-label="Tafuta kwa jina la shule au namba ya kituo"
+            placeholder="Jina la shule au namba (S0239)"
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="pl-9"
@@ -203,26 +208,50 @@ function RankingsPage() {
           }}
         >
           <RotateCcw aria-hidden />
-          Reset
+          Futa vichujio
         </Button>
       </section>
 
+      <nav
+        aria-label="Chuja shule kwa herufi ya kwanza"
+        className="mt-2 flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-2 sm:flex-wrap"
+      >
+        {["", ...LETTERS].map((letter) => {
+          const active = search.letter === letter;
+          return (
+            <Link
+              key={letter || "all"}
+              to="."
+              from={Route.fullPath}
+              search={(prev) => ({ ...prev, letter, page: 1 })}
+              resetScroll={false}
+              aria-current={active ? "true" : undefined}
+              className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded px-2 text-sm font-semibold transition-colors ${
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground hover:bg-accent"
+              }`}
+            >
+              {letter || "Zote"}
+            </Link>
+          );
+        })}
+      </nav>
+
       <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-        {data.total === 0
-          ? "No schools match."
-          : `${data.total.toLocaleString()} ${data.total === 1 ? "school" : "schools"}`}
+        {data.total === 0 ? "Hakuna shule." : `Shule ${data.total.toLocaleString("en-US")}`}
       </p>
 
       <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card">
         <div
           aria-hidden
-          className={`hidden gap-x-2 border-b border-border bg-secondary px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-secondary-foreground md:grid ${GRID}`}
+          className={`hidden gap-x-2 bg-primary px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-primary-foreground md:grid ${GRID}`}
         >
-          <span>Pos</span>
-          <span>Centre</span>
-          <span>School name</span>
-          <span>Region</span>
-          <span className="text-right">Candidates</span>
+          <span>Nafasi</span>
+          <span>Kituo</span>
+          <span>Jina la shule</span>
+          <span>Mkoa</span>
+          <span className="text-right">Watahiniwa</span>
           {DIVISIONS.map(([label]) => (
             <span key={label} className="text-right">
               Div {label}
@@ -233,7 +262,8 @@ function RankingsPage() {
 
         {data.rows.length === 0 ? (
           <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-            No schools match these filters. Try another region or clear the search.
+            Hakuna shule inayolingana na vichujio hivi. Jaribu mkoa au herufi nyingine, au futa
+            utafutaji.
           </div>
         ) : (
           <ol className="divide-y divide-border">
@@ -245,13 +275,13 @@ function RankingsPage() {
                   className="block px-3 py-3 transition-colors hover:bg-muted focus-visible:bg-accent focus-visible:outline-hidden"
                 >
                   {/* Phone layout */}
-                  <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] gap-x-2 md:hidden">
+                  <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2 md:hidden">
                     <span className="font-mono text-lg font-semibold text-primary">{s.pos}</span>
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{s.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        <span className="font-mono">{s.centreNumber}</span> · {s.region} ·{" "}
-                        {s.totalCandidates} candidates
+                        <span className="font-mono">{s.centreNumber}</span> · {s.region} · watahiniwa{" "}
+                        {s.totalCandidates}
                       </p>
                     </div>
                     <div className="text-right">
@@ -295,33 +325,11 @@ function RankingsPage() {
         )}
       </div>
 
-      {pageCount > 1 && (
-        <nav aria-label="Pages" className="mt-4 flex items-center justify-between gap-3">
-          <Button asChild variant="outline" size="sm" disabled={data.page <= 1}>
-            <Link
-              to="."
-              from={Route.fullPath}
-              search={(prev) => ({ ...prev, page: Math.max(1, data.page - 1) })}
-              disabled={data.page <= 1}
-            >
-              <ChevronLeft aria-hidden /> Previous
-            </Link>
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {Math.min(data.page, pageCount)} of {pageCount}
-          </span>
-          <Button asChild variant="outline" size="sm">
-            <Link
-              to="."
-              from={Route.fullPath}
-              search={(prev) => ({ ...prev, page: Math.min(pageCount, data.page + 1) })}
-              disabled={data.page >= pageCount}
-            >
-              Next <ChevronRight aria-hidden />
-            </Link>
-          </Button>
-        </nav>
-      )}
+      <Pager
+        page={data.page}
+        pageCount={pageCount}
+        onPage={(page) => void navigate({ to: ".", search: (prev) => ({ ...prev, page }) })}
+      />
     </div>
   );
 }

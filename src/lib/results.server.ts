@@ -3,7 +3,12 @@ import { z } from "zod";
 
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { computeSchoolStats, normalizeDivision } from "./gpa";
+import {
+  computeDivisionSummary,
+  computeSchoolStats,
+  computeSubjectStats,
+  normalizeDivision,
+} from "./gpa";
 import { canonicalRegion } from "./regions";
 
 export const PAGE_SIZE = 50;
@@ -38,23 +43,37 @@ export type RankedSchool = {
   gpa: number | null;
 };
 
-export type RankingFilters = { region: string; size: string; q: string; page: number };
+export type RankingFilters = {
+  region: string;
+  size: string;
+  q: string;
+  letter: string;
+  page: number;
+};
 
 function likePattern(q: string) {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-async function ranked(region: string, size: string, search: string, limit: number, offset: number) {
+async function ranked(
+  region: string,
+  size: string,
+  search: string,
+  letter: string,
+  limit: number,
+  offset: number,
+) {
   const { data, error } = await publicClient().rpc("ranked_schools", {
     _region: region,
     _size: size,
     _search: search,
+    _letter: letter,
     _limit: limit,
     _offset: offset,
   });
   if (error) {
     console.error("ranked_schools failed", error);
-    throw new Error("Could not load the rankings.");
+    throw new Error("Orodha ya shule haikupatikana.");
   }
   const total = Number(data[0]?.total_count ?? 0);
   const rows: RankedSchool[] = data.map((r) => ({
@@ -80,12 +99,14 @@ export async function fetchRankings(filters: RankingFilters) {
     filters.region,
     filters.size,
     q ? likePattern(q) : "",
+    filters.letter,
     PAGE_SIZE,
     (page - 1) * PAGE_SIZE,
   );
   // A page past the end returns no rows, and so no count: ask for the first page to learn it.
   if (rows.length === 0 && page > 1) {
-    total = (await ranked(filters.region, filters.size, q ? likePattern(q) : "", 1, 0)).total;
+    total = (await ranked(filters.region, filters.size, q ? likePattern(q) : "", filters.letter, 1, 0))
+      .total;
   }
   return { rows, total, page, pageSize: PAGE_SIZE };
 }
@@ -100,7 +121,7 @@ export type StudentRow = {
 
 export async function fetchSchool(centreNumber: string) {
   const centre = centreNumber.toUpperCase();
-  const { rows } = await ranked("", "", likePattern(centre), 50, 0);
+  const { rows } = await ranked("", "", likePattern(centre), "", 50, 0);
   const school = rows.find((r) => r.centreNumber === centre);
   if (!school) return null;
 
@@ -116,7 +137,7 @@ export async function fetchSchool(centreNumber: string) {
       .range(from, from + batch - 1);
     if (error) {
       console.error("students read failed", error);
-      throw new Error("Could not load the students.");
+      throw new Error("Wanafunzi hawakupatikana.");
     }
     for (const s of data) {
       const subjects: Record<string, string> = {};
@@ -134,57 +155,12 @@ export async function fetchSchool(centreNumber: string) {
     if (data.length === 0) break;
     from += data.length;
   }
-  return { school, students };
-}
-
-export type RankedStudent = StudentRow & {
-  pos: number;
-  centreNumber: string;
-  schoolName: string;
-  region: string;
-};
-
-export type StudentFilters = { gender: string; region: string; school: string; page: number };
-
-async function rankedStudents(f: StudentFilters, limit: number, offset: number) {
-  const { data, error } = await publicClient().rpc("ranked_students", {
-    _gender: f.gender,
-    _region: f.region,
-    _centre: f.school.toUpperCase(),
-    _limit: limit,
-    _offset: offset,
-  });
-  if (error) {
-    console.error("ranked_students failed", error);
-    throw new Error("Could not load the student rankings.");
-  }
-  const total = Number(data[0]?.total_count ?? 0);
-  const rows: RankedStudent[] = data.map((r) => {
-    const subjects: Record<string, string> = {};
-    if (r.subjects && typeof r.subjects === "object" && !Array.isArray(r.subjects)) {
-      for (const [k, v] of Object.entries(r.subjects)) subjects[k] = String(v ?? "");
-    }
-    return {
-      pos: Number(r.pos),
-      indexNumber: r.index_number,
-      gender: r.gender,
-      centreNumber: r.centre_number,
-      schoolName: r.school_name,
-      region: r.region,
-      division: r.division,
-      points: r.points,
-      subjects,
-    };
-  });
-  return { rows, total };
-}
-
-export async function fetchTopStudents(filters: StudentFilters) {
-  const page = Math.max(1, filters.page);
-  let { rows, total } = await rankedStudents(filters, PAGE_SIZE, (page - 1) * PAGE_SIZE);
-  // A page past the end returns no rows, and so no count: ask for the first row to learn it.
-  if (rows.length === 0 && page > 1) total = (await rankedStudents(filters, 1, 0)).total;
-  return { rows, total, page, pageSize: PAGE_SIZE };
+  return {
+    school,
+    students,
+    subjectStats: computeSubjectStats(students),
+    divisionSummary: computeDivisionSummary(students),
+  };
 }
 
 // ---- Admin upload ----
