@@ -125,7 +125,9 @@ export async function fetchSchool(centreNumber: string) {
   const school = rows.find((r) => r.centreNumber === centre);
   if (!school) return null;
 
-  const client = publicClient();
+  // Student rows are closed to the public key (it would bypass the Wanafunzi Bora paywall);
+  // the server reads one school's sheet at a time.
+  const client = supabaseAdmin;
   const students: StudentRow[] = [];
   const batch = 1000;
   for (let from = 0; ; ) {

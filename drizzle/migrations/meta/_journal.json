@@ -29,6 +29,13 @@
       "when": 1798276063994,
       "tag": "0003_student_ranks_paywall_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798352980991,
+      "tag": "0004_close_public_student_reads",
+      "breakpoints": true
     }
   ]
 }
