@@ -116,7 +116,7 @@ function UploadPanel() {
           setFailure(
             `${result.message}${schools > 0 ? ` ${schools} schools were saved before this.` : ""}`,
           );
-          if (result.message.includes("locked")) await router.invalidate();
+          if (result.message.includes("imefungwa")) await router.invalidate();
           return;
         }
         schools += result.schools;
