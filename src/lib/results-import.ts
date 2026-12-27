@@ -44,6 +44,18 @@ function text(value: unknown): string {
   return value === null || value === undefined ? "" : String(value).trim();
 }
 
+// A real subjects field is well under 1,000 characters; anything longer is cut, not parsed.
+const MAX_SUBJECTS_TEXT = 4000;
+
+function isLetter(c: number) {
+  return c >= 65 && c <= 90;
+}
+
+// Letters, digits and the characters subject codes use: space, tab, "&", ".", "/".
+function isNameChar(c: number) {
+  return isLetter(c) || (c >= 48 && c <= 57) || c === 32 || c === 9 || c === 38 || c === 46 || c === 47;
+}
+
 /** Reads "CIV - 'A'  HIST - 'B'", "CIV:A; HIST:B" or "CIV-A, HIST-B" into { CIV: "A", HIST: "B" }. */
 export function parseSubjects(value: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -55,11 +67,19 @@ export function parseSubjects(value: unknown): Record<string, string> {
     }
     return out;
   }
-  const pattern = /([A-Z][A-Z0-9/&. ]*?)\s*[-:=]\s*'?([A-Z]{1,4})'?(?=[\s,;|]|$)/g;
-  for (const m of text(value).toUpperCase().matchAll(pattern)) {
-    const name = m[1]?.trim();
-    const grade = m[2];
-    if (name && grade) out[name] = grade;
+  // Linear scan: find each "- 'A'" grade, then walk back over the subject name before it.
+  // No pattern here can retry the same text twice, so a huge or odd field cannot stall the page.
+  const src = text(value).toUpperCase().slice(0, MAX_SUBJECTS_TEXT);
+  const grade = /[-:=]\s*'?([A-Z]{1,4})'?(?=[\s,;|]|$)/g;
+  let prevEnd = 0;
+  for (const m of src.matchAll(grade)) {
+    const at = m.index ?? 0;
+    let start = at;
+    while (start > prevEnd && isNameChar(src.charCodeAt(start - 1))) start--;
+    while (start < at && !isLetter(src.charCodeAt(start))) start++;
+    const name = src.slice(start, at).trim();
+    if (name && m[1]) out[name] = m[1];
+    prevEnd = at + m[0].length;
   }
   return out;
 }

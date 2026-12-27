@@ -14,6 +14,21 @@ describe("results upload parsing", () => {
     expect(parseSubjects("CIV:A; PHY:ABS")).toEqual({ CIV: "A", PHY: "ABS" });
   });
 
+  it("reads comma-separated and unspaced grades", () => {
+    expect(parseSubjects("CIV-A, HIST TZ-B, B/STUDIES = 'C'")).toEqual({
+      CIV: "A",
+      "HIST TZ": "B",
+      "B/STUDIES": "C",
+    });
+  });
+
+  it("stays fast on a very long field with no grades", () => {
+    const started = performance.now();
+    expect(parseSubjects("A" + " ".repeat(200_000) + "!")).toEqual({});
+    expect(parseSubjects("A ".repeat(200_000))).toEqual({});
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("groups CSV student rows by school", () => {
     const csv = [
       "centre_number,school_name,region,index_number,gender,division,points,subjects",
