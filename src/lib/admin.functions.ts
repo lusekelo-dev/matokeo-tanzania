@@ -1,39 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader, useSession } from "@tanstack/react-start/server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { listFeedback, listPayments, reviewPayment } from "./access.server";
+import { adminPasswordHash, isUnlocked, sessionConfig, sha256, type AdminSession } from "./admin-session.server";
 import { clearAdminAttempt, importSchema, importSchools, takeAdminAttempt } from "./results.server";
-
-type AdminSession = { passwordHash?: string };
-
-// Built per call: env is injected per request. SameSite=None so the preview iframe keeps the cookie.
-function sessionConfig() {
-  return {
-    password: process.env["SESSION_SECRET"]!,
-    name: "results-admin",
-    maxAge: 60 * 60 * 12,
-    cookie: { httpOnly: true, secure: true, sameSite: "none" as const, path: "/" },
-  };
-}
-
-function sha256(value: string) {
-  return createHash("sha256").update(value, "utf8").digest();
-}
-
-// Null keeps the panel locked: the password is missing or too short to resist guessing.
-function adminPasswordHash() {
-  const password = process.env["ADMIN_PASSWORD"];
-  return password && password.length >= 12 ? sha256(password) : null;
-}
-
-async function isUnlocked() {
-  const expected = adminPasswordHash();
-  if (!expected) return false;
-  const session = await useSession<AdminSession>(sessionConfig());
-  return session.data.passwordHash === expected.toString("hex");
-}
 
 export const getAdminStatus = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "no-store");

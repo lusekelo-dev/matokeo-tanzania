@@ -203,11 +203,11 @@ function StudentsPage() {
   const query = useQuery({
     queryKey: ["students", creds, search],
     queryFn: () => load({ data: { ...(creds ?? { phone: "", reference: "" }), ...search } }),
-    enabled: creds !== null,
+    enabled: ready, // also without saved access: the unlocked admin gets the list
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.access.state === "pending" ? 30_000 : false),
   });
-  const state = creds === null ? "none" : query.data?.access.state;
+  const state = query.data?.access.state;
   const data = query.data?.list ?? null;
   const filtered = search.gender !== "" || search.region !== "" || search.school !== "";
 
@@ -221,7 +221,7 @@ function StudentsPage() {
         Wenye pointi na asilimia sawa wanashika nafasi moja.
       </p>
 
-      {!ready || (creds !== null && query.isPending) ? (
+      {!ready || query.isPending ? (
         <p className="mt-6 text-sm text-muted-foreground">Inapakia…</p>
       ) : query.isError ? (
         <div className="mt-6 text-sm">
@@ -259,6 +259,11 @@ function StudentsPage() {
         />
       ) : (
         <>
+          {query.data?.admin && (
+            <p role="status" className="mt-4 rounded-md bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+              Umeingia kama admin: orodha imefunguliwa bila malipo.
+            </p>
+          )}
           <section
             aria-label="Vichujio"
             className="mt-4 grid gap-2 rounded-lg border border-border bg-card p-3 sm:grid-cols-3"

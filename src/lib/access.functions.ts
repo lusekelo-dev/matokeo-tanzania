@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { accessStatus, fetchTopStudents, recordPayment, saveFeedback } from "./access.server";
+import { accessStatus, type Access, fetchTopStudents, recordPayment, saveFeedback } from "./access.server";
+import { isUnlocked } from "./admin-session.server";
 import { NETWORKS, normalizePhone, normalizeReference } from "./plans";
 
 const credentials = { phone: z.string().max(30), reference: z.string().max(40) };
@@ -22,7 +23,7 @@ export const submitPayment = createServerFn({ method: "POST" })
     return result.ok ? { ...result, phone, reference } : result;
   });
 
-/** Wanafunzi Bora: the list is returned only while this phone and reference hold an approved, unexpired payment. */
+/** Wanafunzi Bora: the list is returned only to the unlocked admin, or while this phone and reference hold an approved, unexpired payment. */
 export const getTopStudents = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
@@ -37,9 +38,14 @@ export const getTopStudents = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     setResponseHeader("Cache-Control", "no-store");
+    // The unlocked admin sees the list without paying.
+    if (await isUnlocked()) {
+      const access: Access = { state: "active", expiresAt: null };
+      return { access, admin: true, list: await fetchTopStudents(data) };
+    }
     const access = await accessStatus(normalizePhone(data.phone), normalizeReference(data.reference));
-    if (access.state !== "active") return { access, list: null };
-    return { access, list: await fetchTopStudents(data) };
+    if (access.state !== "active") return { access, admin: false, list: null };
+    return { access, admin: false, list: await fetchTopStudents(data) };
   });
 
 export const sendFeedback = createServerFn({ method: "POST" })

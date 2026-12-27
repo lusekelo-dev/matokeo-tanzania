@@ -1,7 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, FileUp, Lock } from "lucide-react";
+import { Check, Download, FileUp, Lock, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { getAdminStatus, lockAdmin, unlockAdmin, uploadResults } from "@/lib/admin.functions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  decidePayment,
+  getAdminStatus,
+  getFeedback,
+  getPayments,
+  getPushStatus,
+  lockAdmin,
+  unlockAdmin,
+  uploadResults,
+} from "@/lib/admin.functions";
+import { formatTsh, PLANS, isPlanId } from "@/lib/plans";
 import { chunkSchools, parseResultsFile, type ParsedImport } from "@/lib/results-import";
 
 export const Route = createFileRoute("/admin")({
@@ -32,8 +43,27 @@ function AdminPage() {
   const { unlocked } = Route.useLoaderData();
   return (
     <div className="mx-auto max-w-2xl px-3 py-5 sm:px-4 sm:py-8">
-      <h1 className="text-2xl font-bold tracking-tight text-primary-deep">Admin: upload results</h1>
-      {unlocked ? <UploadPanel /> : <UnlockForm />}
+      <h1 className="text-2xl font-bold tracking-tight text-primary-deep">Admin</h1>
+      {unlocked ? (
+        <Tabs defaultValue="payments" className="mt-4">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="payments">Malipo</TabsTrigger>
+            <TabsTrigger value="feedback">Maoni</TabsTrigger>
+            <TabsTrigger value="upload">Pakia matokeo</TabsTrigger>
+          </TabsList>
+          <TabsContent value="payments">
+            <PaymentsPanel />
+          </TabsContent>
+          <TabsContent value="feedback">
+            <FeedbackPanel />
+          </TabsContent>
+          <TabsContent value="upload">
+            <UploadPanel />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <UnlockForm />
+      )}
     </div>
   );
 }
@@ -143,7 +173,7 @@ function UploadPanel() {
   const studentCount = parsed?.schools.reduce((n, s) => n + s.students.length, 0) ?? 0;
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-2 space-y-4">
       <section className="space-y-3 rounded-lg border border-border bg-card p-4">
         <div className="space-y-1.5">
           <Label htmlFor="results-file">Results file (CSV or JSON)</Label>
@@ -247,5 +277,167 @@ S0239,St. Francis Girls,Mbeya,S0239/0001,F,I,7,"CIV - 'A' HIST - 'A' B/MATH - 'B
         </p>
       </section>
     </div>
+  );
+}
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString("sw-TZ", { dateStyle: "medium", timeStyle: "short" });
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Inasubiri",
+  approved: "Imethibitishwa",
+  rejected: "Imekataliwa",
+};
+
+function PaymentsPanel() {
+  const queryClient = useQueryClient();
+  const load = useServerFn(getPayments);
+  const loadPush = useServerFn(getPushStatus);
+  const decide = useServerFn(decidePayment);
+  const payments = useQuery({ queryKey: ["admin", "payments"], queryFn: () => load(), refetchInterval: 30_000 });
+  const push = useQuery({ queryKey: ["admin", "push"], queryFn: () => loadPush() });
+  const review = useMutation({
+    mutationFn: (input: { id: string; approve: boolean }) => decide({ data: input }),
+    onSuccess: async (result, input) => {
+      if (result.ok) toast.success(input.approve ? "Malipo yamethibitishwa." : "Malipo yamekataliwa.");
+      else toast.error(result.message);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "payments"] });
+    },
+    onError: () => toast.error("Hatukuweza kuhifadhi uamuzi. Jaribu tena."),
+  });
+  const rows = payments.data ?? [];
+  const pending = rows.filter((p) => p.status === "pending");
+  const reviewed = rows.filter((p) => p.status !== "pending");
+
+  return (
+    <div className="mt-2 space-y-4">
+      <section className="rounded-lg border border-border bg-card p-4 text-sm">
+        <h2 className="font-semibold">Wanafunzi Bora</h2>
+        <p className="mt-1 text-muted-foreground">
+          Ukiwa umeingia kama admin, orodha ya Wanafunzi Bora inafunguka bila malipo kwenye kifaa
+          hiki.
+        </p>
+        <Button asChild className="mt-3">
+          <Link to="/students">Fungua Wanafunzi Bora</Link>
+        </Button>
+      </section>
+
+      <section className="rounded-lg border border-border bg-card p-4 text-sm">
+        <h2 className="font-semibold">Malipo yanayosubiri ({pending.length})</h2>
+        <p className="mt-1 text-muted-foreground">
+          Linganisha kumbukumbu na SMS ya muamala uliyopokea kabla ya kuthibitisha.
+        </p>
+        {payments.isPending ? (
+          <p className="mt-3 text-muted-foreground">Inapakia…</p>
+        ) : payments.isError ? (
+          <p role="alert" className="mt-3 text-destructive">
+            Malipo hayakupatikana. Onyesha upya ukurasa.
+          </p>
+        ) : pending.length === 0 ? (
+          <p className="mt-3 text-muted-foreground">Hakuna malipo yanayosubiri.</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {pending.map((p) => (
+              <li key={p.id} className="rounded-md border border-border p-3">
+                <PaymentLine payment={p} />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={review.isPending}
+                    onClick={() => review.mutate({ id: p.id, approve: true })}
+                  >
+                    <Check aria-hidden />
+                    Thibitisha
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={review.isPending}
+                    onClick={() => review.mutate({ id: p.id, approve: false })}
+                  >
+                    <X aria-hidden />
+                    Kataa
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {reviewed.length > 0 && (
+        <section className="rounded-lg border border-border bg-card p-4 text-sm">
+          <h2 className="font-semibold">Yaliyokaguliwa</h2>
+          <ul className="mt-3 divide-y divide-border">
+            {reviewed.map((p) => (
+              <li key={p.id} className="py-2">
+                <PaymentLine payment={p} />
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {STATUS_LABEL[p.status] ?? p.status}
+                  {p.expires_at ? ` · inaisha ${when(p.expires_at)}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="rounded-lg border border-border bg-card p-4 text-sm">
+        <h2 className="font-semibold">USSD Push / STK Push</h2>
+        <p className="mt-1 text-muted-foreground">
+          {push.data?.configured
+            ? "Ufunguo wa mtoa huduma umehifadhiwa."
+            : "Bado haijaunganishwa. Kwa sasa malipo yanathibitishwa na wewe hapa. Ukipata API key ya mtoa huduma (mfano AzamPay, ClickPesa au Selcom), niambie kwenye chat nikuunganishie."}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function PaymentLine({
+  payment: p,
+}: {
+  payment: { phone: string; network: string; reference: string; plan: string; amount: number; created_at: string };
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="font-mono font-semibold break-all">{p.reference}</p>
+      <p className="text-muted-foreground">
+        {p.phone} · {p.network} · {formatTsh(p.amount)} ({isPlanId(p.plan) ? PLANS[p.plan].label : p.plan})
+      </p>
+      <p className="text-xs text-muted-foreground">{when(p.created_at)}</p>
+    </div>
+  );
+}
+
+function FeedbackPanel() {
+  const load = useServerFn(getFeedback);
+  const feedback = useQuery({ queryKey: ["admin", "feedback"], queryFn: () => load() });
+  return (
+    <section className="mt-2 rounded-lg border border-border bg-card p-4 text-sm">
+      <h2 className="font-semibold">Maoni ya watumiaji</h2>
+      {feedback.isPending ? (
+        <p className="mt-3 text-muted-foreground">Inapakia…</p>
+      ) : feedback.isError ? (
+        <p role="alert" className="mt-3 text-destructive">
+          Maoni hayakupatikana. Onyesha upya ukurasa.
+        </p>
+      ) : feedback.data.length === 0 ? (
+        <p className="mt-3 text-muted-foreground">Hakuna maoni bado.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-border">
+          {feedback.data.map((f) => (
+            <li key={f.id} className="py-3">
+              <p className="whitespace-pre-wrap break-words">{f.message}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {f.name || "Bila jina"}
+                {f.phone ? ` · ${f.phone}` : ""} · {when(f.created_at)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
