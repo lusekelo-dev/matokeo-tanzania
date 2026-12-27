@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as MaoniRouteImport } from './routes/maoni'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudentsRouteImport } from './routes/students'
 import { Route as SchoolsCentreRouteImport } from './routes/schools.$centre'
 
@@ -30,6 +31,11 @@ const MaoniRoute = MaoniRouteImport.update({
   path: '/maoni',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudentsRoute = StudentsRouteImport.update({
   id: '/students',
   path: '/students',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/maoni': typeof MaoniRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/maoni': typeof MaoniRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
@@ -60,21 +68,42 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/maoni': typeof MaoniRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/students': typeof StudentsRoute
   '/schools/$centre': typeof SchoolsCentreRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/maoni' | '/students' | '/schools/$centre'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/maoni'
+    | '/sitemap.xml'
+    | '/students'
+    | '/schools/$centre'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/maoni' | '/students' | '/schools/$centre'
-  id: '__root__' | '/' | '/admin' | '/maoni' | '/students' | '/schools/$centre'
+  to:
+    | '/'
+    | '/admin'
+    | '/maoni'
+    | '/sitemap.xml'
+    | '/students'
+    | '/schools/$centre'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/maoni'
+    | '/sitemap.xml'
+    | '/students'
+    | '/schools/$centre'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   MaoniRoute: typeof MaoniRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudentsRoute: typeof StudentsRoute
   SchoolsCentreRoute: typeof SchoolsCentreRoute
 }
@@ -102,6 +131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MaoniRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/students': {
       id: '/students'
       path: '/students'
@@ -123,6 +159,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   MaoniRoute: MaoniRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudentsRoute: StudentsRoute,
   SchoolsCentreRoute: SchoolsCentreRoute,
 }
