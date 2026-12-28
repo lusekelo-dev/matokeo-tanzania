@@ -36,6 +36,13 @@
       "when": 1798352980991,
       "tag": "0004_close_public_student_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798455067987,
+      "tag": "0005_exams_years_streams_devices",
+      "breakpoints": true
     }
   ]
 }
