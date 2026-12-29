@@ -173,3 +173,34 @@ export function computeDivisionSummary(
   }
   return summary;
 }
+
+// ---- Wanafunzi Bora ----
+
+export type GradeCounts = { a: number; b: number; c: number; d: number; f: number };
+
+/** Average grade points of every graded subject: 1.0000 (all A) to 5.0000; null with no grades. */
+export function overallGpa(n: GradeCounts): number | null {
+  const sat = n.a + n.b + n.c + n.d + n.f;
+  if (sat === 0) return null;
+  return Math.round(((n.a + 2 * n.b + 3 * n.c + 4 * n.d + 5 * n.f) / sat) * 10000) / 10000;
+}
+
+/**
+ * The order of Wanafunzi Bora, lowest first: best-7 points, then overall GPA.
+ * Equal keys share a position. The database keeps the same key on student_ranks.rank_key.
+ */
+export function studentRankKey(points: number, n: GradeCounts): number {
+  const gpa = overallGpa(n);
+  return points * 100000 + (gpa === null ? 99999 : Math.round(gpa * 10000));
+}
+
+/** "7/7 A" when every graded subject is an A, otherwise the counts: "8A 1B". */
+export function gradeBreakdown(n: GradeCounts): string {
+  const sat = n.a + n.b + n.c + n.d + n.f;
+  if (sat === 0) return "—";
+  if (n.a === sat) return `${sat}/${sat} A`;
+  return (["a", "b", "c", "d", "f"] as const)
+    .filter((g) => n[g] > 0)
+    .map((g) => `${n[g]}${g.toUpperCase()}`)
+    .join(" ");
+}
