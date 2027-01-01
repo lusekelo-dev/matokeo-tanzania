@@ -11,6 +11,16 @@ import {
 } from "./gpa";
 import { DEFAULT_EXAM, DEFAULT_YEAR, type Exam } from "./exams";
 import { canonicalRegion } from "./regions";
+import {
+  hasSupabaseAdminEnv,
+  hasSupabasePublicEnv,
+  mockClearAttempt,
+  mockGetStudentsForSchool,
+  mockImportSchools,
+  mockRankedSchoolsV2,
+  mockResultsOptions,
+  mockTakeAttempt,
+} from "./mock-db.server";
 
 export const PAGE_SIZE = 50;
 
@@ -64,16 +74,32 @@ function likePattern(q: string) {
 }
 
 async function ranked(filters: RankingFilters, limit: number, offset: number) {
-  const { data, error } = await publicClient().rpc("ranked_schools_v2", {
-    _exam: filters.exam, _year: filters.year, _subject: filters.subject,
-    _district: filters.district, _region: filters.region, _size: filters.size,
-    _search: filters.q.trim() ? likePattern(filters.q.trim()) : "", _letter: filters.letter,
-    _limit: limit, _offset: offset,
-  });
-  if (error) {
-    console.error("ranked_schools failed", error);
-    throw new Error("Orodha ya shule haikupatikana.");
-  }
+  const data = hasSupabasePublicEnv()
+    ? await (async () => {
+        const res = await publicClient().rpc("ranked_schools_v2", {
+          _exam: filters.exam, _year: filters.year, _subject: filters.subject,
+          _district: filters.district, _region: filters.region, _size: filters.size,
+          _search: filters.q.trim() ? likePattern(filters.q.trim()) : "", _letter: filters.letter,
+          _limit: limit, _offset: offset,
+        });
+        if (res.error) {
+          console.error("ranked_schools failed", res.error);
+          throw new Error("Orodha ya shule haikupatikana.");
+        }
+        return res.data;
+      })()
+    : mockRankedSchoolsV2({
+        exam: filters.exam,
+        year: filters.year,
+        subject: filters.subject,
+        district: filters.district,
+        region: filters.region,
+        size: filters.size,
+        q: filters.q.trim(),
+        letter: filters.letter,
+        limit,
+        offset,
+      });
   const total = Number(data[0]?.total_count ?? 0);
   const candidates = Number(data[0]?.sum_candidates ?? 0);
   const averageGpa = data[0]?.avg_gpa == null ? null : Number(data[0].avg_gpa);
@@ -98,6 +124,7 @@ export async function fetchRankings(filters: RankingFilters) {
 export type ResultsOptions = { schools: number; subjects: string[]; districts: { region: string; district: string }[] };
 
 export async function fetchOptions(exam: Exam, year: number): Promise<ResultsOptions> {
+  if (!hasSupabasePublicEnv()) return mockResultsOptions(exam, year);
   const { data, error } = await publicClient().rpc("results_options", { _exam: exam, _year: year });
   if (error) throw new Error("Vichujio havikupatikana.");
   const schema = z.object({ schools: z.number(), subjects: z.array(z.string()), districts: z.array(z.object({ region: z.string(), district: z.string() })) });
@@ -120,37 +147,42 @@ export async function fetchSchool(centreNumber: string, exam: Exam = DEFAULT_EXA
 
   // Student rows are closed to the public key (it would bypass the Wanafunzi Bora paywall);
   // the server reads one school's sheet at a time.
-  const client = supabaseAdmin;
-  const students: StudentRow[] = [];
-  const batch = 1000;
-  for (let from = 0; ; ) {
-    const { data, error } = await client
-      .from("students")
-      .select("index_number, gender, division, points, subjects")
-      .eq("centre_number", centre)
-      .eq("exam_type", exam).eq("year", year)
-      .order("index_number")
-      .range(from, from + batch - 1);
-    if (error) {
-      console.error("students read failed", error);
-      throw new Error("Wanafunzi hawakupatikana.");
-    }
-    for (const s of data) {
-      const subjects: Record<string, string> = {};
-      if (s.subjects && typeof s.subjects === "object" && !Array.isArray(s.subjects)) {
-        for (const [k, v] of Object.entries(s.subjects)) subjects[k] = String(v ?? "");
-      }
-      students.push({
-        indexNumber: s.index_number,
-        gender: s.gender,
-        division: s.division,
-        points: s.points,
-        subjects,
-      });
-    }
-    if (data.length === 0) break;
-    from += data.length;
-  }
+  const students: StudentRow[] = hasSupabaseAdminEnv()
+    ? await (async () => {
+        const client = supabaseAdmin;
+        const rows: StudentRow[] = [];
+        const batch = 1000;
+        for (let from = 0; ; ) {
+          const { data, error } = await client
+            .from("students")
+            .select("index_number, gender, division, points, subjects")
+            .eq("centre_number", centre)
+            .eq("exam_type", exam).eq("year", year)
+            .order("index_number")
+            .range(from, from + batch - 1);
+          if (error) {
+            console.error("students read failed", error);
+            throw new Error("Wanafunzi hawakupatikana.");
+          }
+          for (const s of data) {
+            const subjects: Record<string, string> = {};
+            if (s.subjects && typeof s.subjects === "object" && !Array.isArray(s.subjects)) {
+              for (const [k, v] of Object.entries(s.subjects)) subjects[k] = String(v ?? "");
+            }
+            rows.push({
+              indexNumber: s.index_number,
+              gender: s.gender,
+              division: s.division,
+              points: s.points,
+              subjects,
+            });
+          }
+          if (data.length === 0) break;
+          from += data.length;
+        }
+        return rows;
+      })()
+    : mockGetStudentsForSchool(centre, exam, year);
   return {
     school,
     exam, year,
@@ -215,6 +247,14 @@ export async function importSchools(input: z.infer<typeof importSchema>) {
       students,
     };
   });
+  if (!hasSupabaseAdminEnv()) {
+    mockImportSchools(payload);
+    return {
+      ok: true as const,
+      schools: payload.length,
+      students: payload.reduce((n, s) => n + s.students.length, 0),
+    };
+  }
   const { error } = await supabaseAdmin.rpc("import_schools", { _schools: payload });
   if (error) {
     console.error("import_schools failed", error);
@@ -230,6 +270,7 @@ export async function importSchools(input: z.infer<typeof importSchema>) {
 // ---- Admin password attempts ----
 
 async function take(key: string, limit: number, window: string) {
+  if (!hasSupabaseAdminEnv()) return mockTakeAttempt(key, limit, window);
   const { data, error } = await supabaseAdmin.rpc("take_sign_in_attempt", {
     _key: key,
     _limit: limit,
@@ -245,6 +286,10 @@ export async function takeAdminAttempt(address: string) {
 }
 
 export async function clearAdminAttempt(address: string) {
+  if (!hasSupabaseAdminEnv()) {
+    mockClearAttempt(address);
+    return;
+  }
   await supabaseAdmin.from("sign_in_attempts").delete().eq("key", `shared:admin:${address}`);
   await supabaseAdmin.rpc("return_sign_in_attempt", { _key: "shared:admin" });
 }

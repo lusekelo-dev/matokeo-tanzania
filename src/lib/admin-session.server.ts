@@ -1,12 +1,14 @@
 import { useSession } from "@tanstack/react-start/server";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 export type AdminSession = { passwordHash?: string };
+
+const FALLBACK_SESSION_SECRET = randomBytes(32).toString("hex");
 
 // Built per call: env is injected per request. SameSite=None so the preview iframe keeps the cookie.
 export function sessionConfig() {
   return {
-    password: process.env["SESSION_SECRET"]!,
+    password: process.env["SESSION_SECRET"] || FALLBACK_SESSION_SECRET,
     name: "results-admin",
     maxAge: 60 * 60 * 12,
     cookie: { httpOnly: true, secure: true, sameSite: "none" as const, path: "/" },

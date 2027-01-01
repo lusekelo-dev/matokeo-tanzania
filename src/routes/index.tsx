@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DEFAULT_EXAM, DEFAULT_YEAR } from "@/lib/exams";
 import { formatGpa } from "@/lib/gpa";
 import { REGIONS, SIZE_OPTIONS } from "@/lib/regions";
 import { rankingsQuery } from "@/lib/results.queries";
@@ -37,6 +38,10 @@ const searchSchema = z.object({
 function clean(search: z.infer<typeof searchSchema>) {
   const letter = search.letter.toUpperCase();
   return {
+    exam: DEFAULT_EXAM,
+    year: DEFAULT_YEAR,
+    subject: "",
+    district: "",
     region: (REGIONS as readonly string[]).includes(search.region) ? search.region : "",
     size: search.size === "40plus" || search.size === "under40" ? search.size : "",
     q: search.q.slice(0, 100),
