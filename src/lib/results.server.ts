@@ -9,6 +9,7 @@ import {
   computeSubjectStats,
   normalizeDivision,
 } from "./gpa";
+import { DEFAULT_EXAM, DEFAULT_YEAR, type Exam } from "./exams";
 import { canonicalRegion } from "./regions";
 
 export const PAGE_SIZE = 50;
@@ -41,9 +42,16 @@ export type RankedSchool = {
   div4: number;
   div0: number;
   gpa: number | null;
+  district: string;
+  sat: number | null;
+  a: number | null; b: number | null; c: number | null; d: number | null; f: number | null;
 };
 
 export type RankingFilters = {
+  exam: Exam;
+  year: number;
+  subject: string;
+  district: string;
   region: string;
   size: string;
   q: string;
@@ -55,60 +63,45 @@ function likePattern(q: string) {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-async function ranked(
-  region: string,
-  size: string,
-  search: string,
-  letter: string,
-  limit: number,
-  offset: number,
-) {
-  const { data, error } = await publicClient().rpc("ranked_schools", {
-    _region: region,
-    _size: size,
-    _search: search,
-    _letter: letter,
-    _limit: limit,
-    _offset: offset,
+async function ranked(filters: RankingFilters, limit: number, offset: number) {
+  const { data, error } = await publicClient().rpc("ranked_schools_v2", {
+    _exam: filters.exam, _year: filters.year, _subject: filters.subject,
+    _district: filters.district, _region: filters.region, _size: filters.size,
+    _search: filters.q.trim() ? likePattern(filters.q.trim()) : "", _letter: filters.letter,
+    _limit: limit, _offset: offset,
   });
   if (error) {
     console.error("ranked_schools failed", error);
     throw new Error("Orodha ya shule haikupatikana.");
   }
   const total = Number(data[0]?.total_count ?? 0);
+  const candidates = Number(data[0]?.sum_candidates ?? 0);
+  const averageGpa = data[0]?.avg_gpa == null ? null : Number(data[0].avg_gpa);
   const rows: RankedSchool[] = data.map((r) => ({
-    pos: Number(r.pos),
-    centreNumber: r.centre_number,
-    name: r.name,
-    region: r.region,
-    totalCandidates: r.total_candidates,
-    div1: r.div_1,
-    div2: r.div_2,
-    div3: r.div_3,
-    div4: r.div_4,
-    div0: r.div_0,
-    gpa: r.gpa === null ? null : Number(r.gpa),
+    pos: Number(r.pos), centreNumber: r.centre_number, name: r.name, region: r.region, district: r.district,
+    totalCandidates: r.total_candidates, div1: r.div_1, div2: r.div_2, div3: r.div_3, div4: r.div_4,
+    div0: r.div_0, gpa: r.gpa === null ? null : Number(r.gpa), sat: r.sat, a: r.a, b: r.b, c: r.c, d: r.d, f: r.f,
   }));
-  return { rows, total };
+  return { rows, total, candidates, averageGpa };
 }
 
 export async function fetchRankings(filters: RankingFilters) {
   const page = Math.max(1, filters.page);
-  const q = filters.q.trim();
-  let { rows, total } = await ranked(
-    filters.region,
-    filters.size,
-    q ? likePattern(q) : "",
-    filters.letter,
-    PAGE_SIZE,
-    (page - 1) * PAGE_SIZE,
-  );
-  // A page past the end returns no rows, and so no count: ask for the first page to learn it.
-  if (rows.length === 0 && page > 1) {
-    total = (await ranked(filters.region, filters.size, q ? likePattern(q) : "", filters.letter, 1, 0))
-      .total;
+  let result = await ranked(filters, PAGE_SIZE, (page - 1) * PAGE_SIZE);
+  if (result.rows.length === 0 && page > 1) {
+    const first = await ranked(filters, 1, 0);
+    result = { ...first, rows: [] };
   }
-  return { rows, total, page, pageSize: PAGE_SIZE };
+  return { ...result, page, pageSize: PAGE_SIZE };
+}
+
+export type ResultsOptions = { schools: number; subjects: string[]; districts: { region: string; district: string }[] };
+
+export async function fetchOptions(exam: Exam, year: number): Promise<ResultsOptions> {
+  const { data, error } = await publicClient().rpc("results_options", { _exam: exam, _year: year });
+  if (error) throw new Error("Vichujio havikupatikana.");
+  const schema = z.object({ schools: z.number(), subjects: z.array(z.string()), districts: z.array(z.object({ region: z.string(), district: z.string() })) });
+  return schema.parse(data);
 }
 
 export type StudentRow = {
@@ -119,9 +112,9 @@ export type StudentRow = {
   subjects: Record<string, string>;
 };
 
-export async function fetchSchool(centreNumber: string) {
+export async function fetchSchool(centreNumber: string, exam: Exam = DEFAULT_EXAM, year = DEFAULT_YEAR) {
   const centre = centreNumber.toUpperCase();
-  const { rows } = await ranked("", "", likePattern(centre), "", 50, 0);
+  const { rows } = await ranked({ exam, year, subject: "", district: "", region: "", size: "", q: centre, letter: "", page: 1 }, 50, 0);
   const school = rows.find((r) => r.centreNumber === centre);
   if (!school) return null;
 
@@ -135,6 +128,7 @@ export async function fetchSchool(centreNumber: string) {
       .from("students")
       .select("index_number, gender, division, points, subjects")
       .eq("centre_number", centre)
+      .eq("exam_type", exam).eq("year", year)
       .order("index_number")
       .range(from, from + batch - 1);
     if (error) {
@@ -159,6 +153,7 @@ export async function fetchSchool(centreNumber: string) {
   }
   return {
     school,
+    exam, year,
     students,
     subjectStats: computeSubjectStats(students),
     divisionSummary: computeDivisionSummary(students),
@@ -184,6 +179,9 @@ export const importSchema = z.object({
           .trim()
           .toUpperCase()
           .regex(/^[A-Z]\d{3,5}$/),
+        exam_type: z.enum(["PSLE", "FTNA", "CSEE", "ACSEE"]).default("FTNA"),
+        year: z.number().int().min(2025).max(2026).default(2026),
+        district: z.string().trim().max(100).default(""),
         name: z.string().trim().min(1).max(200),
         region: z.string().trim().min(1).max(100),
         students: z.array(studentSchema).min(1).max(5000),
@@ -203,6 +201,8 @@ export async function importSchools(input: z.infer<typeof importSchema>) {
     const stats = computeSchoolStats(students);
     return {
       centre_number: school.centre_number,
+      exam_type: school.exam_type, year: school.year, district: school.district,
+      subjects: computeSubjectStats(students),
       name: school.name,
       region: canonicalRegion(school.region),
       total_candidates: stats.totalCandidates,
